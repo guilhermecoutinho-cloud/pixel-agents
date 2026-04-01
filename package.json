@@ -27,6 +27,10 @@
       {
         "command": "pixel-agents.exportDefaultLayout",
         "title": "Pixel Agents: Export Layout as Default"
+      },
+      {
+        "command": "pixel-agents.launchSquad",
+        "title": "Pixel Agents: Launch Squad"
       }
     ],
     "viewsContainers": {

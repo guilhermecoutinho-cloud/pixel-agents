@@ -71,6 +71,7 @@ export async function launchNewTerminal(
   persistAgents: () => void,
   folderPath?: string,
   bypassPermissions?: boolean,
+  systemPromptFile?: string,
 ): Promise<void> {
   const folders = vscode.workspace.workspaceFolders;
   // Use home directory as fallback cwd when no workspace is open (common on Linux/macOS).
@@ -79,16 +80,20 @@ export async function launchNewTerminal(
   const cwd = folderPath || folders?.[0]?.uri.fsPath || os.homedir();
   const isMultiRoot = !!(folders && folders.length > 1);
   const idx = nextTerminalIndexRef.current++;
+  const terminalName = systemPromptFile
+    ? `${TERMINAL_NAME_PREFIX} #${idx}`
+    : `${TERMINAL_NAME_PREFIX} #${idx}`;
   const terminal = vscode.window.createTerminal({
-    name: `${TERMINAL_NAME_PREFIX} #${idx}`,
+    name: terminalName,
     cwd,
   });
   terminal.show();
 
   const sessionId = crypto.randomUUID();
+  const promptPart = systemPromptFile ? ` --system-prompt-file "${systemPromptFile}"` : '';
   const claudeCmd = bypassPermissions
-    ? `claude --session-id ${sessionId} --dangerously-skip-permissions`
-    : `claude --session-id ${sessionId}`;
+    ? `claude --session-id ${sessionId} --dangerously-skip-permissions${promptPart}`
+    : `claude --session-id ${sessionId}${promptPart}`;
   terminal.sendText(claudeCmd);
 
   const projectDir = getProjectDirPath(cwd);
@@ -407,7 +412,7 @@ export function restoreAgents(
           webview?.postMessage({ type: 'agentClosed', id });
         }
       }
-    }, 10_000); // 10 seconds grace period
+    }, 60_000); // 60 seconds grace period
   }
 
   // Advance counters past restored IDs

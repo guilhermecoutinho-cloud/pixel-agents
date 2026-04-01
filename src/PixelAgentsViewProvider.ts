@@ -68,7 +68,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
   staleCheckTimer: ReturnType<typeof setInterval> | null = null;
 
   // Global session scanning (opt-in "Watch All Sessions" toggle)
-  watchAllSessions = { current: false };
+  watchAllSessions = { current: true };
   globalDismissedFiles = new Set<string>();
 
   // Bundled default layout (loaded from assets/default-layout.json)
@@ -117,6 +117,25 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
           this.persistAgents,
           message.folderPath as string | undefined,
           message.bypassPermissions as boolean | undefined,
+        );
+      } else if (message.type === 'openSquadAgent') {
+        await launchNewTerminal(
+          this.nextAgentId,
+          this.nextTerminalIndex,
+          this.agents,
+          this.activeAgentId,
+          this.knownJsonlFiles,
+          this.fileWatchers,
+          this.pollingTimers,
+          this.waitingTimers,
+          this.permissionTimers,
+          this.jsonlPollTimers,
+          this.projectScanTimer,
+          this.webview,
+          this.persistAgents,
+          message.folderPath as string | undefined,
+          message.bypassPermissions as boolean | undefined,
+          message.systemPromptFile as string | undefined,
         );
       } else if (message.type === 'focusAgent') {
         const agent = this.agents.get(message.id);
@@ -231,7 +250,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
           (this.context.extension.packageJSON as { version?: string }).version ?? '';
         const watchAllSessions = this.context.globalState.get<boolean>(
           GLOBAL_KEY_WATCH_ALL_SESSIONS,
-          false,
+          true,
         );
         const alwaysShowLabels = this.context.globalState.get<boolean>(
           GLOBAL_KEY_ALWAYS_SHOW_LABELS,
@@ -600,6 +619,32 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
     } catch (err) {
       console.error('[Extension] Error reloading furniture assets:', err);
     }
+  }
+
+  async launchSquadAgent(systemPromptFile: string): Promise<void> {
+    // Copy prompt to tmpdir to avoid paths with spaces breaking the shell command
+    const slug = path.basename(systemPromptFile, '.md').replace(/[^a-zA-Z0-9-]/g, '-');
+    const safePromptFile = path.join(os.tmpdir(), `pa-${slug}.md`);
+    fs.copyFileSync(systemPromptFile, safePromptFile);
+
+    await launchNewTerminal(
+      this.nextAgentId,
+      this.nextTerminalIndex,
+      this.agents,
+      this.activeAgentId,
+      this.knownJsonlFiles,
+      this.fileWatchers,
+      this.pollingTimers,
+      this.waitingTimers,
+      this.permissionTimers,
+      this.jsonlPollTimers,
+      this.projectScanTimer,
+      this.webview,
+      this.persistAgents,
+      undefined,
+      false,
+      safePromptFile,
+    );
   }
 
   private startLayoutWatcher(): void {
